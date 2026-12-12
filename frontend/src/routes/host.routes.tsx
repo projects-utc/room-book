@@ -14,7 +14,7 @@ export function HostRoutes() {
   return (
     <ProtectedRoute
       allowedRoles={['HOST', 'ADMIN']}
-      unauthorizedMessage="Bạn cần tài khoản Đối tác Chủ nhà (Host) để quản lý homestay."
+      unauthorizedMessage="Bạn cần tài khoản Đối tác Chủ nhà để quản lý homestay."
     >
       <Routes>
         <Route index element={<Navigate to="/host/bookings" replace />} />

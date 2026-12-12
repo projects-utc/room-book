@@ -1,5 +1,5 @@
 // ODauDay Stay — ODDStore: Client-side Business Logic Engine (TypeScript)
-import { STORAGE_KEY, USER_KEY, formatVND } from './constants';
+import { STORAGE_KEY, USER_KEY, formatVND, getBookingPaymentInfo } from './constants';
 import { INITIAL_DATA, InitialDataState, User, Property, Room, RoomBlock, Booking, Review, Promotion, AuditLog } from './data';
 import { daysFromToday } from './dateUtils';
 
@@ -30,11 +30,21 @@ function loadData(): InitialDataState {
     // 1. Tự động đồng bộ bổ sung các phòng mới từ INITIAL_DATA nếu cache chưa có
     if (Array.isArray(INITIAL_DATA.rooms)) {
       INITIAL_DATA.rooms.forEach(initRoom => {
-        if (!cachedData!.rooms.some(r => r.id === initRoom.id)) {
+        const found = cachedData!.rooms.find(r => r.id === initRoom.id);
+        if (!found) {
           cachedData!.rooms.push(initRoom);
+          hasChanged = true;
+        } else if (found.status !== 'ACTIVE') {
+          found.status = 'ACTIVE';
           hasChanged = true;
         }
       });
+    }
+
+    // 2. Mở khóa các lịch bảo trì cũ để phòng luôn sẵn sàng đặt
+    if (Array.isArray(cachedData!.roomBlocks) && cachedData!.roomBlocks.length > 0) {
+      cachedData!.roomBlocks = [];
+      hasChanged = true;
     }
 
     // 2. Đồng bộ chuẩn rating, reviewsCount của properties từ INITIAL_DATA (xóa bỏ dữ liệu mock cũ gây giật giao diện)
@@ -144,7 +154,7 @@ export const ODDStore = {
   setCurrentUser,
   formatVND,
 
-  // UC-01: Login / BR-02
+  // Auth & User State Management
   login(username: string, password?: string): { success: boolean; code?: string; message?: string; user?: User } {
     const data = loadData();
     const inputName = (username || '').trim().toLowerCase();
@@ -199,7 +209,7 @@ export const ODDStore = {
     setCurrentUser(null);
   },
 
-  // UC-02: Search / BR-03 / TC-03
+  // Search & Filtering
   search(criteria: { checkIn?: string; checkOut?: string; kw?: string; type?: string; maxPrice?: number | string }) {
     const { checkIn, checkOut, kw = '', type = 'Tất cả', maxPrice } = criteria;
     if (checkIn && checkOut && new Date(checkOut) <= new Date(checkIn)) {
@@ -239,7 +249,7 @@ export const ODDStore = {
     return data.rooms.filter(r => r.propertyId === parseInt(String(propertyId), 10));
   },
 
-  // UC-03: Quote / BR-04 / BR-05 / BR-06
+  // Pricing & Quote Calculation
   calculateQuote(roomId: number | string, checkInStr?: string, checkOutStr?: string, guestsCount?: number | string, customRoom?: Room): QuoteResult {
     const data = loadData();
     const parsedRoomId = parseInt(String(roomId), 10);
@@ -343,6 +353,9 @@ export const ODDStore = {
     guestPhone?: string;
     guestEmail?: string;
     paymentMethod?: string;
+    paymentType?: 'DEPOSIT_30' | 'FULL_100';
+    paidAmount?: number;
+    remainingAmount?: number;
   }): { success: boolean; booking?: Booking; message?: string } {
     const quote = this.calculateQuote(payload.roomId, payload.checkIn, payload.checkOut, payload.guests);
     if (!quote.success) return { success: false, message: quote.message };
@@ -353,8 +366,13 @@ export const ODDStore = {
       return { success: false, message: 'Vui lòng đăng nhập hoặc đăng ký tài khoản để tiếp tục đặt phòng.' };
     }
     const code = 'ODD-' + new Date().getFullYear() + '-' + String(Math.floor(1000 + Math.random() * 9000));
+    const totalVal = quote.total!;
+    const paymentType = payload.paymentType || (payload.paymentMethod === 'CASH' ? 'DEPOSIT_30' : 'FULL_100');
+    const paidAmount = payload.paidAmount !== undefined ? payload.paidAmount : (paymentType === 'DEPOSIT_30' ? Math.round(totalVal * 0.3) : totalVal);
+    const remainingAmount = payload.remainingAmount !== undefined ? payload.remainingAmount : Math.max(0, totalVal - paidAmount);
 
     const newBooking: Booking = {
+      id: Date.now(),
       code,
       guestUsername: currentUser.username,
       guestName: payload.guestName || currentUser.fullName || 'Khách thuê',
@@ -371,7 +389,13 @@ export const ODDStore = {
       pricePerNight: quote.pricePerNight!,
       subtotal: quote.subtotal!,
       serviceFee: quote.serviceFee!,
-      total: quote.total!,
+      total: totalVal,
+      paidAmount,
+      paid_amount: paidAmount,
+      remainingAmount,
+      remaining_amount: remainingAmount,
+      paymentType,
+      payment_type: paymentType,
       status: 'PENDING',
       createdAt: new Date().toISOString().slice(0, 10),
       isReviewed: false,
@@ -400,16 +424,23 @@ export const ODDStore = {
       (booking as any).is_reviewed === 1 ||
       (Array.isArray(data.reviews) && data.reviews.some(r => r.bookingCode === booking.code))
     );
-    const normalizedMethod = booking.paymentMethod || booking.payment_method || 'CASH';
+    const payInfo = getBookingPaymentInfo(booking);
+
     const normalizedBooking: Booking = {
       ...booking,
-      paymentMethod: normalizedMethod,
-      payment_method: normalizedMethod,
+      paymentMethod: payInfo.paymentMethod,
+      payment_method: payInfo.paymentMethod,
+      paymentType: payInfo.paymentType,
+      payment_type: payInfo.paymentType,
+      paidAmount: payInfo.paidAmount,
+      paid_amount: payInfo.paidAmount,
+      remainingAmount: payInfo.remainingAmount,
+      remaining_amount: payInfo.remainingAmount,
       isReviewed: normalizedReviewed,
       is_reviewed: normalizedReviewed
     };
     if (existsIdx === -1) {
-      data.bookings.push(normalizedBooking);
+      data.bookings.unshift(normalizedBooking);
     } else {
       data.bookings[existsIdx] = {
         ...data.bookings[existsIdx],
@@ -419,7 +450,7 @@ export const ODDStore = {
     saveData(data);
   },
 
-  // UC-04: My Bookings
+  // Bookings Management
   getMyBookings(username: string): Booking[] {
     const data = loadData();
     return data.bookings
@@ -431,7 +462,20 @@ export const ODDStore = {
           (b as any).is_reviewed === 1 ||
           (Array.isArray(data.reviews) && data.reviews.some(r => r.bookingCode === b.code))
         );
-        return { ...b, isReviewed, is_reviewed: isReviewed };
+        const payInfo = getBookingPaymentInfo(b);
+        return {
+          ...b,
+          paymentType: payInfo.paymentType,
+          payment_type: payInfo.paymentType,
+          paidAmount: payInfo.paidAmount,
+          paid_amount: payInfo.paidAmount,
+          remainingAmount: payInfo.remainingAmount,
+          remaining_amount: payInfo.remainingAmount,
+          paymentMethod: payInfo.paymentMethod,
+          payment_method: payInfo.paymentMethod,
+          isReviewed,
+          is_reviewed: isReviewed,
+        };
       })
       .sort((a, b) => {
         if (b.id && a.id && b.id !== a.id) return Number(b.id) - Number(a.id);
@@ -454,7 +498,20 @@ export const ODDStore = {
       (b as any).is_reviewed === 1 ||
       (Array.isArray(data.reviews) && data.reviews.some(r => r.bookingCode === b.code))
     );
-    return { ...b, isReviewed, is_reviewed: isReviewed };
+    const payInfo = getBookingPaymentInfo(b);
+    return {
+      ...b,
+      paymentType: payInfo.paymentType,
+      payment_type: payInfo.paymentType,
+      paidAmount: payInfo.paidAmount,
+      paid_amount: payInfo.paidAmount,
+      remainingAmount: payInfo.remainingAmount,
+      remaining_amount: payInfo.remainingAmount,
+      paymentMethod: payInfo.paymentMethod,
+      payment_method: payInfo.paymentMethod,
+      isReviewed,
+      is_reviewed: isReviewed,
+    };
   },
 
   cancelBooking(code: string): { success: boolean; message?: string } {
@@ -471,7 +528,7 @@ export const ODDStore = {
     return { success: true };
   },
 
-  // UC-05: Reviews
+  // Reviews & Ratings
   submitReview(reviewPayload: {
     bookingCode: string;
     propertyId: number;
@@ -526,7 +583,7 @@ export const ODDStore = {
     return data.reviews.filter(r => r.propertyId === parseInt(String(propertyId), 10));
   },
 
-  // UC-06–07: Host property / room management
+  // Host Properties & Rooms Management
   getHostProperties(ownerUsername: string): Property[] {
     const data = loadData();
     return data.properties.filter(p => p.owner === ownerUsername);
@@ -564,8 +621,15 @@ export const ODDStore = {
     return { success: true, property: newProp };
   },
 
-  deleteProperty(id: number): { success: boolean } {
+  deleteProperty(id: number): { success: boolean; message?: string } {
     const data = loadData();
+    const hasActiveBooking = (data.bookings || []).some(b =>
+      Number(b.propertyId) === Number(id) &&
+      ['PENDING', 'CONFIRMED', 'CHECKED_IN'].includes((b.status || '').toUpperCase())
+    );
+    if (hasActiveBooking) {
+      return { success: false, message: 'Không thể xóa cơ sở lưu trú đang có đơn đặt phòng hoạt động.' };
+    }
     data.properties = data.properties.filter(p => p.id !== id);
     saveData(data);
     authFetch(`/api/properties/${id}`, { method: 'DELETE' }).catch(() => { });
@@ -604,8 +668,15 @@ export const ODDStore = {
     return { success: true, room: newRoom };
   },
 
-  deleteRoom(id: number): { success: boolean } {
+  deleteRoom(id: number): { success: boolean; message?: string } {
     const data = loadData();
+    const hasActiveBooking = (data.bookings || []).some(b =>
+      Number(b.roomId) === Number(id) &&
+      ['PENDING', 'CONFIRMED', 'CHECKED_IN'].includes((b.status || '').toUpperCase())
+    );
+    if (hasActiveBooking) {
+      return { success: false, message: 'Không thể xóa hạng phòng đang có đơn đặt phòng hoạt động.' };
+    }
     data.rooms = data.rooms.filter(r => r.id !== id);
     saveData(data);
     authFetch(`/api/rooms/${id}`, { method: 'DELETE' }).catch(() => { });
@@ -658,7 +729,7 @@ export const ODDStore = {
     return data.roomBlocks;
   },
 
-  // UC-08: Host booking management
+  // Host Bookings Operations
   getAllBookings(): Booking[] {
     const data = loadData();
     return [...data.bookings].sort((a, b) => {
@@ -692,7 +763,7 @@ export const ODDStore = {
     }).catch(() => { });
     return { success: true };
   },
-  // UC-09: Revenue
+  // Revenue Calculations
   getRevenueData(ownerUsername: string) {
     const data = loadData();
     const ownerProps = data.properties.filter(p => p.owner === ownerUsername).map(p => p.id);
@@ -709,7 +780,7 @@ export const ODDStore = {
     };
   },
 
-  // UC-10: Admin user management
+  // Admin User Operations
   getAllUsers(): User[] {
     const data = loadData();
     return data.users;

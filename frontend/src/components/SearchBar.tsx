@@ -117,9 +117,10 @@ export default function SearchBar({
               variant="search-hero"
               label="Thời gian"
               value={{ start: checkIn, end: checkOut }}
+              minDate={new Date().toISOString().split('T')[0]}
               onChange={range => {
                 setCheckIn(range.start);
-                if (range.end) setCheckOut(range.end);
+                setCheckOut(range.end);
               }}
               align="center"
             />
@@ -244,9 +245,10 @@ export default function SearchBar({
           <DateRangePicker
             variant="search-compact"
             value={{ start: checkIn, end: checkOut }}
+            minDate={new Date().toISOString().split('T')[0]}
             onChange={range => {
               setCheckIn(range.start);
-              if (range.end) setCheckOut(range.end);
+              setCheckOut(range.end);
             }}
             align="center"
           />

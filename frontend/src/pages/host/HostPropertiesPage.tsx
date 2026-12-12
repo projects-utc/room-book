@@ -1,4 +1,4 @@
-// UC-06: Host Properties Management Page (Standardized Components)
+// Host Properties Management Page
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useStore } from '../../contexts/StoreContext';
@@ -69,7 +69,11 @@ export default function HostPropertiesPage() {
 
   const handleDelete = (id: number, pName: string) => {
     if (window.confirm(`Bạn có chắc muốn xóa cơ sở "${pName}"?`)) {
-      store.deleteProperty(id);
+      const res = store.deleteProperty(id);
+      if (!res.success) {
+        addToast(res.message || 'Không thể xóa cơ sở lưu trú.', 'error');
+        return;
+      }
       addToast('Đã xóa cơ sở lưu trú.', 'info');
       refreshList();
     }

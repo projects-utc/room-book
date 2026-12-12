@@ -18,10 +18,10 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [username, setUsername] = useState('guest.demo');
-  const [password, setPassword] = useState('123');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [selectedDemo, setSelectedDemo] = useState<'guest' | 'host' | 'admin'>('guest');
+  const [selectedDemo, setSelectedDemo] = useState<'guest' | 'host' | 'admin' | ''>('');
   const [loading, setLoading] = useState(false);
 
   const fillCredentials = (type: 'guest' | 'host' | 'admin', u: string, p: string) => {
@@ -57,12 +57,20 @@ export default function LoginPage() {
           fromUrl.startsWith('/client/register')
         );
 
-        if (fromUrl && !isAuthPage) {
-          navigate(fromUrl, { replace: true });
-        } else if (res.user?.role === 'HOST') {
-          navigate('/host/bookings', { replace: true });
+        if (res.user?.role === 'HOST') {
+          if (fromUrl && fromUrl.startsWith('/host')) {
+            navigate(fromUrl, { replace: true });
+          } else {
+            navigate('/host/bookings', { replace: true });
+          }
         } else if (res.user?.role === 'ADMIN') {
-          navigate('/admin', { replace: true });
+          if (fromUrl && fromUrl.startsWith('/admin')) {
+            navigate(fromUrl, { replace: true });
+          } else {
+            navigate('/admin/users', { replace: true });
+          }
+        } else if (fromUrl && !isAuthPage && !fromUrl.startsWith('/host') && !fromUrl.startsWith('/admin')) {
+          navigate(fromUrl, { replace: true });
         } else {
           navigate('/client', { replace: true });
         }
@@ -291,7 +299,7 @@ export default function LoginPage() {
           {/* Security Assurance Badge */}
           <div className="auth-trust-badge">
             <ShieldCheck style={{ fontSize: '1.05rem', color: 'var(--color-success)' }} />
-            <span>Xác thực an toàn bằng JWT &amp; mã hóa BCrypt</span>
+            <span>Cam kết bảo mật &amp; an toàn thông tin 100%</span>
           </div>
         </div>
       </div>

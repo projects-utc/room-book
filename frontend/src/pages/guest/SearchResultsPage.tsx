@@ -3,6 +3,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useStore } from '../../contexts/StoreContext';
 import { PropertyCard, Alert } from '../../components/UI';
+import { LoadingSpinner } from '../../components/LoadingSpinner';
 import SearchBar from '../../components/SearchBar';
 import {
   Search,
@@ -329,16 +330,9 @@ export default function SearchResultsPage() {
         </div>
       )}
 
-      {/* Loading State */}
+      {/* Loading Spinner */}
       {isLoading && (
-        <div style={{ textAlign: 'center', padding: '4rem 1rem' }}>
-          <div className="spinner-border text-danger" role="status" style={{ width: '2.5rem', height: '2.5rem' }}>
-            <span className="visually-hidden">Đang tải...</span>
-          </div>
-          <p style={{ marginTop: '1rem', color: 'var(--color-text-secondary)', fontSize: '0.95rem' }}>
-            Đang tải dữ liệu chỗ ở thực tế từ hệ thống...
-          </p>
-        </div>
+        <LoadingSpinner minHeight="45vh" message="Đang tìm kiếm chỗ ở phù hợp..." />
       )}
 
       {/* Results Header */}

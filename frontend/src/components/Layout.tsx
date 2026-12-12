@@ -26,31 +26,50 @@ import {
     HeartFill,
     HouseDoor,
     ClockHistory,
+    Facebook,
+    Instagram,
+    Tiktok,
+    Youtube,
+    ShieldLockFill,
+    Check2Circle,
 } from 'react-bootstrap-icons';
 
 // ── Header (ODauDay Stay Brand + Airbnb Experience) ─────────────────────────
 export function Header() {
-    const { currentUser, logout, switchRole, resetStore, addToast } = useStore();
+    const { currentUser, logout, addToast } = useStore();
     const location = useLocation();
     const navigate = useNavigate();
     const [menuOpen, setMenuOpen] = useState(false);
-    const [isScrolled, setIsScrolled] = useState(false);
     const [showLogoutModal, setShowLogoutModal] = useState(false);
     const menuRef = useRef<HTMLDivElement>(null);
 
     const isHome = location.pathname === '/';
     const isAuthPage = location.pathname === '/login' || location.pathname === '/register';
-    const isSearchPage = location.pathname === '/search';
-    const isBookingPage = location.pathname.includes('/my-bookings');
+    const [activeNavTab, setActiveNavTab] = useState<'stays' | 'trending' | 'explore'>('stays');
 
-    // Track scroll position to collapse/expand search bar
+    // Tự động nhận diện khu vực đang cuộn để highlight tab tương ứng trên Header
     useEffect(() => {
+        if (!isHome) return;
         const handleScroll = () => {
-            setIsScrolled(window.scrollY > 20);
+            const scrollPos = window.scrollY + 260;
+            const staysEl = document.getElementById('stays-section');
+            const destEl = document.getElementById('explore-destinations-section');
+            const trendingEl = document.getElementById('hot-trending-section');
+
+            if (staysEl && scrollPos >= staysEl.offsetTop) {
+                setActiveNavTab('stays');
+            } else if (destEl && scrollPos >= destEl.offsetTop) {
+                setActiveNavTab('explore');
+            } else if (trendingEl && scrollPos >= trendingEl.offsetTop) {
+                setActiveNavTab('trending');
+            } else {
+                setActiveNavTab('stays');
+            }
         };
+
         window.addEventListener('scroll', handleScroll, { passive: true });
         return () => window.removeEventListener('scroll', handleScroll);
-    }, []);
+    }, [isHome]);
 
     // Close dropdown on outside click
     useEffect(() => {
@@ -78,27 +97,8 @@ export function Header() {
         navigate('/');
     };
 
-    const handleRoleSwitch = async (role: string) => {
-        await switchRole(role);
-        setMenuOpen(false);
-        addToast(`Đã chuyển sang vai trò: ${role.toUpperCase()}`, 'success');
-        if (role === 'admin') {
-            navigate('/admin');
-        } else if (role === 'host') {
-            navigate('/host/properties');
-        } else {
-            navigate('/client');
-        }
-    };
-
-    const handleResetData = () => {
-        resetStore();
-        setMenuOpen(false);
-        addToast('Đã khôi phục dữ liệu mẫu ban đầu', 'success');
-    };
-
     return (
-        <header className="site-header" style={{ padding: isHome && !isScrolled ? '0.85rem 2.5rem 1rem' : '0.85rem 2.5rem' }}>
+        <header className="site-header" style={{ padding: '0.85rem 2.5rem' }}>
             <div className="header-container" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', maxWidth: 1760, margin: '0 auto' }}>
                 {/* Logo: ODauDay Stay with HouseDoorFill icon (Điều hướng quay về Trang chủ / Danh sách phòng) */}
                 <Link
@@ -128,55 +128,111 @@ export function Header() {
           </span>
                 </Link>
 
-                {!isAuthPage && !((isSearchPage || isHome) && !isScrolled) && (
+                {!isAuthPage && (
                     <div className="header-center-nav">
-                        <div
-                            className="search-pill-container"
-                            onClick={() => navigate('/search')}
-                            role="button"
-                            tabIndex={0}
-                            onKeyDown={e => e.key === 'Enter' && navigate('/search')}
-                            aria-label="Tìm kiếm chỗ ở"
-                            style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                border: '1px solid var(--color-border-strong)',
-                                borderRadius: '9999px',
-                                boxShadow: 'var(--shadow-search)',
-                                padding: '0.45rem 0.65rem 0.45rem 1.25rem',
-                                cursor: 'pointer',
-                                background: 'var(--color-bg-surface)',
-                            }}
-                        >
-                            <span style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--color-text-primary)', fontWeight: 600, fontSize: '0.88rem' }}>
-                                <HouseDoor style={{ fontSize: '1rem', color: 'var(--color-primary)' }} />
-                                <span>Điểm đến bất kỳ</span>
-                            </span>
-                            <span className="search-pill-divider" style={{ width: 1, height: 20, background: 'var(--color-border-subtle)', margin: '0 0.85rem' }} />
-                            <span style={{ color: 'var(--color-text-primary)', fontSize: '0.88rem', fontWeight: 600 }}>Chọn ngày</span>
-                            <span className="search-pill-divider" style={{ width: 1, height: 20, background: 'var(--color-border-subtle)', margin: '0 0.85rem' }} />
-                            <span style={{ color: 'var(--color-text-secondary)', fontSize: '0.88rem' }}>Số khách</span>
+                        <nav aria-label="Điều hướng chính" style={{ display: 'flex', alignItems: 'center', gap: '1.75rem' }}>
                             <button
                                 type="button"
-                                style={{
-                                    background: 'var(--color-primary)',
-                                    color: 'var(--color-text-inverse)',
-                                    border: 'none',
-                                    borderRadius: '50%',
-                                    width: 34,
-                                    height: 34,
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    marginLeft: '0.75rem',
-                                    cursor: 'pointer',
-                                    flexShrink: 0,
+                                onClick={() => {
+                                    if (isHome) {
+                                        setActiveNavTab('stays');
+                                        document.getElementById('stays-section')?.scrollIntoView({ behavior: 'smooth' });
+                                    } else {
+                                        navigate('/?section=stays');
+                                    }
                                 }}
-                                aria-label="Tìm kiếm"
+                                style={{
+                                    background: 'none',
+                                    border: 'none',
+                                    padding: '0.45rem 0.2rem',
+                                    fontSize: '0.94rem',
+                                    fontWeight: isHome && activeNavTab === 'stays' ? 700 : 600,
+                                    color: isHome && activeNavTab === 'stays' ? 'var(--color-primary)' : 'var(--color-text-secondary)',
+                                    borderBottom: isHome && activeNavTab === 'stays' ? '2.5px solid var(--color-primary)' : '2.5px solid transparent',
+                                    cursor: 'pointer',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '0.4rem',
+                                    transition: 'all 0.15s ease',
+                                }}
+                                onMouseEnter={e => {
+                                    if (!(isHome && activeNavTab === 'stays')) e.currentTarget.style.color = 'var(--color-text-primary)';
+                                }}
+                                onMouseLeave={e => {
+                                    if (!(isHome && activeNavTab === 'stays')) e.currentTarget.style.color = 'var(--color-text-secondary)';
+                                }}
                             >
-                                <Search style={{ fontSize: '0.85rem' }} />
+                                <HouseDoor style={{ fontSize: '1rem' }} /> Chỗ ở
                             </button>
-                        </div>
+
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    if (isHome) {
+                                        setActiveNavTab('trending');
+                                        document.getElementById('hot-trending-section')?.scrollIntoView({ behavior: 'smooth' });
+                                    } else {
+                                        navigate('/?section=trending');
+                                    }
+                                }}
+                                style={{
+                                    background: 'none',
+                                    border: 'none',
+                                    padding: '0.45rem 0.2rem',
+                                    fontSize: '0.94rem',
+                                    fontWeight: isHome && activeNavTab === 'trending' ? 700 : 600,
+                                    color: isHome && activeNavTab === 'trending' ? 'var(--color-primary)' : 'var(--color-text-secondary)',
+                                    borderBottom: isHome && activeNavTab === 'trending' ? '2.5px solid var(--color-primary)' : '2.5px solid transparent',
+                                    cursor: 'pointer',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '0.4rem',
+                                    transition: 'all 0.15s ease',
+                                }}
+                                onMouseEnter={e => {
+                                    if (!(isHome && activeNavTab === 'trending')) e.currentTarget.style.color = 'var(--color-text-primary)';
+                                }}
+                                onMouseLeave={e => {
+                                    if (!(isHome && activeNavTab === 'trending')) e.currentTarget.style.color = 'var(--color-text-secondary)';
+                                }}
+                            >
+                                <span>🔥</span> Xu hướng Hot
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    if (isHome) {
+                                        setActiveNavTab('explore');
+                                        document.getElementById('explore-destinations-section')?.scrollIntoView({ behavior: 'smooth' });
+                                    } else {
+                                        navigate('/?section=explore');
+                                    }
+                                }}
+                                style={{
+                                    background: 'none',
+                                    border: 'none',
+                                    padding: '0.45rem 0.2rem',
+                                    fontSize: '0.94rem',
+                                    fontWeight: isHome && activeNavTab === 'explore' ? 700 : 600,
+                                    color: isHome && activeNavTab === 'explore' ? 'var(--color-primary)' : 'var(--color-text-secondary)',
+                                    borderBottom: isHome && activeNavTab === 'explore' ? '2.5px solid var(--color-primary)' : '2.5px solid transparent',
+                                    cursor: 'pointer',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '0.4rem',
+                                    transition: 'all 0.15s ease',
+                                }}
+                                onMouseEnter={e => {
+                                    if (!(isHome && activeNavTab === 'explore')) e.currentTarget.style.color = 'var(--color-text-primary)';
+                                }}
+                                onMouseLeave={e => {
+                                    if (!(isHome && activeNavTab === 'explore')) e.currentTarget.style.color = 'var(--color-text-secondary)';
+                                }}
+                            >
+                                <span>🧭</span> Khám phá
+                            </button>
+                        </nav>
                     </div>
                 )}
 
@@ -184,7 +240,7 @@ export function Header() {
                 <div className="header-actions" ref={menuRef} style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', position: 'relative' }}>
                     {currentUser?.role === ROLES.ADMIN ? (
                         <Link
-                            to="/admin"
+                            to="/admin/users"
                             className="admin-badge-link"
                             style={{
                                 display: 'inline-flex',
@@ -206,7 +262,7 @@ export function Header() {
                         </Link>
                     ) : currentUser?.role === ROLES.HOST ? (
                         <Link
-                            to="/host/properties"
+                            to="/host/bookings"
                             className="host-link"
                             style={{
                                 fontWeight: 600,
@@ -408,48 +464,68 @@ export function Header() {
                                         <HouseDoor style={{ fontSize: '1.05rem', color: 'var(--color-primary)' }} /> Trang chủ
                                     </Link>
 
-                                    <Link
-                                        to="/my-bookings?tab=UPCOMING"
-                                        className="dropdown-item"
-                                        onClick={() => setMenuOpen(false)}
-                                        style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px', textDecoration: 'none', color: 'var(--color-text-primary)' }}
-                                    >
-                                        <BagCheck style={{ color: 'var(--color-primary)' }} /> Đơn đặt phòng sắp tới
-                                    </Link>
-
-                                    <Link
-                                        to="/my-bookings?tab=COMPLETED"
-                                        className="dropdown-item"
-                                        onClick={() => setMenuOpen(false)}
-                                        style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px', textDecoration: 'none', color: 'var(--color-text-primary)' }}
-                                    >
-                                        <ClockHistory style={{ color: 'var(--color-info)' }} /> Lịch sử đặt phòng
-                                    </Link>
-
-                                    <Link
-                                        to="/wishlist"
-                                        className="dropdown-item"
-                                        onClick={() => setMenuOpen(false)}
-                                        style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px', textDecoration: 'none', color: 'var(--color-text-primary)' }}
-                                    >
-                                        <HeartFill style={{ color: 'var(--color-primary)' }} /> Danh sách yêu thích
-                                    </Link>
-
-                                    {currentUser.role === ROLES.HOST && (
+                                    {currentUser.role === ROLES.HOST ? (
                                         <>
-                                            <div className="dropdown-divider" style={{ height: 1, background: 'var(--color-border-subtle)', margin: '4px 0' }} />
-                                            <div className="dropdown-section-title" style={{ padding: '4px 16px', fontSize: '0.75rem', fontWeight: 700, color: 'var(--color-text-muted)' }}>Khu vực Chủ nhà</div>
-                                            <Link to="/host/properties" className="dropdown-item" onClick={() => setMenuOpen(false)} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px', textDecoration: 'none', color: 'var(--color-text-primary)' }}>
+                                            <Link
+                                                to="/host/bookings"
+                                                className="dropdown-item bold"
+                                                onClick={() => setMenuOpen(false)}
+                                                style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px', textDecoration: 'none', color: 'var(--color-primary)', fontWeight: 600 }}
+                                            >
+                                                <CalendarCheck style={{ color: 'var(--color-primary)' }} /> Quản lý đơn đặt phòng
+                                            </Link>
+                                            <Link
+                                                to="/host/properties"
+                                                className="dropdown-item"
+                                                onClick={() => setMenuOpen(false)}
+                                                style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px', textDecoration: 'none', color: 'var(--color-text-primary)' }}
+                                            >
                                                 <Building /> Chỗ ở của tôi
                                             </Link>
-                                            <Link to="/host/rooms" className="dropdown-item" onClick={() => setMenuOpen(false)} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px', textDecoration: 'none', color: 'var(--color-text-primary)' }}>
+                                            <Link
+                                                to="/host/rooms"
+                                                className="dropdown-item"
+                                                onClick={() => setMenuOpen(false)}
+                                                style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px', textDecoration: 'none', color: 'var(--color-text-primary)' }}
+                                            >
                                                 <DoorOpen /> Quản lý phòng & Lịch trống
                                             </Link>
-                                            <Link to="/host/bookings" className="dropdown-item" onClick={() => setMenuOpen(false)} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px', textDecoration: 'none', color: 'var(--color-text-primary)' }}>
-                                                <CalendarCheck /> Quản lý đơn
-                                            </Link>
-                                            <Link to="/host/revenue" className="dropdown-item" onClick={() => setMenuOpen(false)} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px', textDecoration: 'none', color: 'var(--color-text-primary)' }}>
+                                            <Link
+                                                to="/host/revenue"
+                                                className="dropdown-item"
+                                                onClick={() => setMenuOpen(false)}
+                                                style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px', textDecoration: 'none', color: 'var(--color-text-primary)' }}
+                                            >
                                                 <GraphUpArrow /> Doanh thu
+                                            </Link>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Link
+                                                to="/my-bookings?tab=UPCOMING"
+                                                className="dropdown-item"
+                                                onClick={() => setMenuOpen(false)}
+                                                style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px', textDecoration: 'none', color: 'var(--color-text-primary)' }}
+                                            >
+                                                <BagCheck style={{ color: 'var(--color-primary)' }} /> Đơn đặt phòng sắp tới
+                                            </Link>
+
+                                            <Link
+                                                to="/my-bookings?tab=COMPLETED"
+                                                className="dropdown-item"
+                                                onClick={() => setMenuOpen(false)}
+                                                style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px', textDecoration: 'none', color: 'var(--color-text-primary)' }}
+                                            >
+                                                <ClockHistory style={{ color: 'var(--color-info)' }} /> Lịch sử đặt phòng
+                                            </Link>
+
+                                            <Link
+                                                to="/wishlist"
+                                                className="dropdown-item"
+                                                onClick={() => setMenuOpen(false)}
+                                                style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px', textDecoration: 'none', color: 'var(--color-text-primary)' }}
+                                            >
+                                                <HeartFill style={{ color: 'var(--color-primary)' }} /> Danh sách yêu thích
                                             </Link>
                                         </>
                                     )}
@@ -458,10 +534,7 @@ export function Header() {
                                         <>
                                             <div className="dropdown-divider" style={{ height: 1, background: 'var(--color-border-subtle)', margin: '4px 0' }} />
                                             <div className="dropdown-section-title" style={{ padding: '4px 16px', fontSize: '0.75rem', fontWeight: 700, color: 'var(--color-text-muted)' }}>Quản trị viên</div>
-                                            <Link to="/admin" className="dropdown-item" onClick={() => setMenuOpen(false)} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px', textDecoration: 'none', color: 'var(--color-primary)', fontWeight: 700 }}>
-                                                <Speedometer2 /> Bảng điều khiển Quản trị
-                                            </Link>
-                                            <Link to="/admin/users" className="dropdown-item" onClick={() => setMenuOpen(false)} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px', textDecoration: 'none', color: 'var(--color-text-primary)' }}>
+                                            <Link to="/admin/users" className="dropdown-item bold" onClick={() => setMenuOpen(false)} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px', textDecoration: 'none', color: 'var(--color-primary)', fontWeight: 700 }}>
                                                 <PeopleFill /> Người dùng & Phân quyền
                                             </Link>
                                             <Link to="/admin/properties" className="dropdown-item" onClick={() => setMenuOpen(false)} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px', textDecoration: 'none', color: 'var(--color-text-primary)' }}>
@@ -470,36 +543,11 @@ export function Header() {
                                             <Link to="/admin/bookings" className="dropdown-item" onClick={() => setMenuOpen(false)} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px', textDecoration: 'none', color: 'var(--color-text-primary)' }}>
                                                 <CalendarCheck /> Quản lý đơn đặt phòng
                                             </Link>
+                                            <Link to="/admin/dashboard" className="dropdown-item" onClick={() => setMenuOpen(false)} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px', textDecoration: 'none', color: 'var(--color-text-primary)' }}>
+                                                <Speedometer2 /> Bảng điều khiển Quản trị
+                                            </Link>
                                         </>
                                     )}
-
-                                    <div className="dropdown-divider" style={{ height: 1, background: 'var(--color-border-subtle)', margin: '4px 0' }} />
-
-                                    {/* Dev / Tester Quick Role Switcher */}
-                                    <div className="dropdown-section-title" style={{ padding: '4px 16px', fontSize: '0.75rem', fontWeight: 700, color: 'var(--color-text-muted)' }}>Chuyển vai trò thử nghiệm</div>
-                                    <div style={{ display: 'flex', gap: '0.25rem', padding: '0.25rem 1rem 0.5rem', flexWrap: 'wrap' }}>
-                                        <button
-                                            type="button"
-                                            className="btn btn-xs btn-outline"
-                                            onClick={() => handleRoleSwitch('guest')}
-                                        >
-                                            Khách
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className="btn btn-xs btn-outline"
-                                            onClick={() => handleRoleSwitch('host')}
-                                        >
-                                            Chủ nhà
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className="btn btn-xs btn-outline"
-                                            onClick={() => handleRoleSwitch('admin')}
-                                        >
-                                            Admin
-                                        </button>
-                                    </div>
 
                                     <div className="dropdown-divider" style={{ height: 1, background: 'var(--color-border-subtle)', margin: '4px 0' }} />
                                     <button
@@ -555,30 +603,6 @@ export function Header() {
                                     >
                                         Cho thuê chỗ ở qua ODauDay
                                     </Link>
-                                    <div className="dropdown-divider" style={{ height: 1, background: 'var(--color-border-subtle)', margin: '4px 0' }} />
-                                    <div style={{ display: 'flex', gap: '0.25rem', padding: '0.25rem 1rem 0.5rem', flexWrap: 'wrap' }}>
-                                        <button
-                                            type="button"
-                                            className="btn btn-xs btn-outline"
-                                            onClick={() => handleRoleSwitch('guest')}
-                                        >
-                                            Khách
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className="btn btn-xs btn-outline"
-                                            onClick={() => handleRoleSwitch('host')}
-                                        >
-                                            Chủ nhà
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className="btn btn-xs btn-outline"
-                                            onClick={() => handleRoleSwitch('admin')}
-                                        >
-                                            Admin
-                                        </button>
-                                    </div>
                                 </>
                             )}
                         </div>
@@ -694,24 +718,144 @@ export function Header() {
 
 // ── Footer (ODauDay Stay + Airbnb Clean 4-Column Layout) ────────────────────
 export function Footer() {
+    const { currentUser } = useStore();
+    const isAdmin = currentUser?.role === ROLES.ADMIN;
+
     return (
-        <footer className="site-footer" style={{ borderTop: '1px solid var(--color-border-subtle)', background: 'var(--color-bg-app)', padding: '1.5rem 2.5rem', marginTop: 'auto' }}>
-            <div style={{ maxWidth: 1760, margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', fontSize: '0.88rem', color: 'var(--color-text-secondary)' }}>
-                <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
-                    <span>© 2026 ODauDay Stay</span>
-                    <span>·</span>
-                    <Link to="/search" style={{ textDecoration: 'none', color: 'inherit' }}>Tìm chỗ ở</Link>
-                    <span>·</span>
-                    <Link to="/register" style={{ textDecoration: 'none', color: 'inherit' }}>Đăng ký tài khoản</Link>
-                    <span>·</span>
-                    <Link to="/host/properties" style={{ textDecoration: 'none', color: 'inherit' }}>Dành cho Chủ nhà</Link>
+        <footer className="site-footer" style={{ borderTop: '1px solid var(--color-border-subtle)', background: 'var(--color-bg-app)', padding: '3rem 2rem 1.5rem', marginTop: 'auto' }}>
+            <div className="footer-container" style={{ maxWidth: 1760, margin: '0 auto' }}>
+                {/* 4 Columns Grid */}
+                <div
+                    className="footer-columns"
+                    style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+                        gap: '2.5rem',
+                        paddingBottom: '2.5rem',
+                        borderBottom: '1px solid var(--color-border-subtle)',
+                    }}
+                >
+                    {/* Column 1: Brand & Intro */}
+                    <div>
+                        <Link
+                            to="/"
+                            className="brand"
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', textDecoration: 'none', marginBottom: '0.85rem' }}
+                        >
+                            <HouseDoorFill style={{ fontSize: '1.6rem', color: '#FF385C' }} />
+                            <span style={{ fontSize: '1.3rem', fontWeight: 800, color: '#FF385C', letterSpacing: '-0.03em' }}>
+                                ODauDay <span style={{ fontWeight: 600, color: '#222222' }}>Stay</span>
+                            </span>
+                        </Link>
+                        <p style={{ fontSize: '0.86rem', color: 'var(--color-text-secondary)', lineHeight: 1.6, margin: '0 0 1rem' }}>
+                            Hệ thống trung gian đặt phòng trực tuyến (OTA) kết nối khách thuê homestay và chủ nhà trên toàn quốc. Trải nghiệm lưu trú an tâm, tiện nghi và bảo mật hàng đầu.
+                        </p>
+                        <div style={{ display: 'flex', gap: '0.85rem', fontSize: '1.2rem', color: 'var(--color-text-muted)' }}>
+                            <a href="#facebook" aria-label="Facebook" style={{ color: 'inherit', transition: 'color 0.15s' }} onMouseEnter={e => e.currentTarget.style.color = '#1877F2'} onMouseLeave={e => e.currentTarget.style.color = 'var(--color-text-muted)'}><Facebook /></a>
+                            <a href="#instagram" aria-label="Instagram" style={{ color: 'inherit', transition: 'color 0.15s' }} onMouseEnter={e => e.currentTarget.style.color = '#E4405F'} onMouseLeave={e => e.currentTarget.style.color = 'var(--color-text-muted)'}><Instagram /></a>
+                            <a href="#tiktok" aria-label="TikTok" style={{ color: 'inherit', transition: 'color 0.15s' }} onMouseEnter={e => e.currentTarget.style.color = '#000000'} onMouseLeave={e => e.currentTarget.style.color = 'var(--color-text-muted)'}><Tiktok /></a>
+                            <a href="#youtube" aria-label="YouTube" style={{ color: 'inherit', transition: 'color 0.15s' }} onMouseEnter={e => e.currentTarget.style.color = '#FF0000'} onMouseLeave={e => e.currentTarget.style.color = 'var(--color-text-muted)'}><Youtube /></a>
+                        </div>
+                    </div>
+
+                    {/* Column 2: Guest Services */}
+                    <div>
+                        <h4 className="footer-col-title" style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--color-text-primary)', margin: '0 0 1rem' }}>Dành cho Khách thuê</h4>
+                        <ul className="footer-link-list" style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                            <li><Link to="/search" style={{ textDecoration: 'none', color: 'var(--color-text-secondary)', fontSize: '0.85rem' }}>Khám phá tất cả chỗ ở</Link></li>
+                            <li><Link to="/my-bookings" style={{ textDecoration: 'none', color: 'var(--color-text-secondary)', fontSize: '0.85rem' }}>Quản lý đơn đặt phòng của tôi</Link></li>
+                            <li><Link to="/login" style={{ textDecoration: 'none', color: 'var(--color-text-secondary)', fontSize: '0.85rem' }}>Đăng nhập tài khoản khách</Link></li>
+                            <li><Link to="/register" style={{ textDecoration: 'none', color: 'var(--color-text-secondary)', fontSize: '0.85rem' }}>Đăng ký thành viên mới</Link></li>
+                            <li><span style={{ color: 'var(--color-text-secondary)', fontSize: '0.85rem', cursor: 'pointer' }}>Bảo vệ quyền lợi ODauDay Cover</span></li>
+                        </ul>
+                    </div>
+
+                    {/* Column 3: Host Hub */}
+                    <div>
+                        <h4 className="footer-col-title" style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--color-text-primary)', margin: '0 0 1rem' }}>Dành cho Chủ nhà</h4>
+                        <ul className="footer-link-list" style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                            <li><Link to="/host/bookings" style={{ textDecoration: 'none', color: 'var(--color-text-secondary)', fontSize: '0.85rem' }}>Kênh Chủ nhà</Link></li>
+                            <li><Link to="/host/properties" style={{ textDecoration: 'none', color: 'var(--color-text-secondary)', fontSize: '0.85rem' }}>Quản lý cơ sở lưu trú</Link></li>
+                            <li><Link to="/host/roomblock?roomId=1" style={{ textDecoration: 'none', color: 'var(--color-text-secondary)', fontSize: '0.85rem' }}>Quản lý lịch khóa phòng bảo trì</Link></li>
+                            <li><Link to="/host/bookings" style={{ textDecoration: 'none', color: 'var(--color-text-secondary)', fontSize: '0.85rem' }}>Xử lý và duyệt đơn lưu trú</Link></li>
+                            <li><Link to="/host/revenue" style={{ textDecoration: 'none', color: 'var(--color-text-secondary)', fontSize: '0.85rem' }}>Báo cáo doanh thu &amp; tăng trưởng</Link></li>
+                        </ul>
+                    </div>
+
+                    {/* Column 4: Academic Project & Admin */}
+                    <div>
+                        <h4 className="footer-col-title" style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--color-text-primary)', margin: '0 0 1rem' }}>Thông tin Đề tài &amp; Quản trị</h4>
+                        <p style={{ fontSize: '0.85rem', color: 'var(--color-text-secondary)', lineHeight: 1.6, margin: '0 0 0.85rem' }}>
+                            Đề tài Bài tập lớn môn <strong>Phân tích &amp; Thiết kế Hướng đối tượng (OOAD)</strong>.<br />
+                            Trường Đại học Giao thông Vận tải (UTC).<br />
+                            Kiến trúc phân tầng: React 19 + Spring Boot 3 + MySQL.
+                        </p>
+                        {isAdmin && (
+                            <div style={{ marginTop: '0.85rem' }}>
+                                <Link
+                                    to="/admin/users"
+                                    style={{
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '0.45rem',
+                                        padding: '0.45rem 0.85rem',
+                                        borderRadius: 8,
+                                        border: '1px solid var(--color-border-subtle)',
+                                        background: 'var(--color-bg-surface)',
+                                        color: 'var(--color-text-primary)',
+                                        fontSize: '0.82rem',
+                                        fontWeight: 600,
+                                        textDecoration: 'none',
+                                        transition: 'all 0.15s ease',
+                                    }}
+                                    onMouseEnter={e => {
+                                        e.currentTarget.style.borderColor = 'var(--color-primary)';
+                                        e.currentTarget.style.color = 'var(--color-primary)';
+                                    }}
+                                    onMouseLeave={e => {
+                                        e.currentTarget.style.borderColor = 'var(--color-border-subtle)';
+                                        e.currentTarget.style.color = 'var(--color-text-primary)';
+                                    }}
+                                >
+                                    <ShieldLockFill style={{ color: 'var(--color-primary)' }} /> Cổng Quản trị viên (Admin)
+                                </Link>
+                            </div>
+                        )}
+                    </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', fontWeight: 600 }}>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                        <Globe /> Tiếng Việt (VN)
-                    </span>
-                    <span>₫ VND</span>
+                {/* Bottom Bar */}
+                <div
+                    className="footer-bottom"
+                    style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: '1rem',
+                        paddingTop: '1.5rem',
+                        fontSize: '0.86rem',
+                        color: 'var(--color-text-secondary)',
+                    }}
+                >
+                    <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                        <span>© 2026 ODauDay Stay Platform</span>
+                        <span>·</span>
+                        <a href="#privacy" style={{ textDecoration: 'none', color: 'inherit' }}>Quyền riêng tư</a>
+                        <span>·</span>
+                        <a href="#terms" style={{ textDecoration: 'none', color: 'inherit' }}>Điều khoản</a>
+                        <span>·</span>
+                        <a href="#sitemap" style={{ textDecoration: 'none', color: 'inherit' }}>Sơ đồ trang web</a>
+                        <span>·</span>
+                        <span style={{ color: 'var(--color-text-muted)' }}>Mã nguồn BTL OOAD 2026</span>
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', fontWeight: 600, color: 'var(--color-text-primary)' }}>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer' }}>
+                            <Globe /> Tiếng Việt (VN)
+                        </span>
+                        <span>₫ VND</span>
+                    </div>
                 </div>
             </div>
         </footer>
