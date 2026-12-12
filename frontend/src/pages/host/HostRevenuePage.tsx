@@ -94,38 +94,62 @@ export default function HostRevenuePage() {
   }, [owner]);
 
   const now = new Date();
+  const currentYear = now.getFullYear();
+  const currentMonth = now.getMonth() + 1;
+  const currentQuarter = Math.ceil(currentMonth / 3);
+
   const [periodType, setPeriodType] = useState<PeriodType>('ALL');
-  const [selectedYear, setSelectedYear] = useState<number>(now.getFullYear());
-  const [selectedMonth, setSelectedMonth] = useState<number>(now.getMonth() + 1);
-  const [selectedQuarter, setSelectedQuarter] = useState<number>(Math.ceil((now.getMonth() + 1) / 3));
+  const [selectedYear, setSelectedYear] = useState<number>(currentYear);
+  const [selectedMonth, setSelectedMonth] = useState<number>(currentMonth);
+  const [selectedQuarter, setSelectedQuarter] = useState<number>(currentQuarter);
 
   const feeRate = revData.platformFeeRate ?? 0.15;
   const feePercent = Math.round(feeRate * 100);
   const netPercent = 100 - feePercent;
 
   const availableYears = useMemo(() => {
-    const years = new Set<number>([now.getFullYear()]);
+    const years = new Set<number>([currentYear]);
     [...(revData.completedBookings || []), ...(revData.cancelledBookings || []), ...(revData.pendingBookings || [])].forEach(
       (b) => {
         const ym = parseBookingYearMonth(b);
-        if (ym) years.add(ym.year);
+        if (ym && ym.year <= currentYear) years.add(ym.year);
       },
     );
     return Array.from(years).sort((a, b) => b - a);
-  }, [revData]);
+  }, [revData, currentYear]);
 
-  const completedBookings = useMemo(
-    () => (revData.completedBookings || []).filter((b) => matchesPeriod(b, periodType, selectedYear, selectedMonth, selectedQuarter)),
-    [revData.completedBookings, periodType, selectedYear, selectedMonth, selectedQuarter],
-  );
-  const cancelledBookings = useMemo(
-    () => (revData.cancelledBookings || []).filter((b) => matchesPeriod(b, periodType, selectedYear, selectedMonth, selectedQuarter)),
-    [revData.cancelledBookings, periodType, selectedYear, selectedMonth, selectedQuarter],
-  );
-  const pendingBookings = useMemo(
-    () => (revData.pendingBookings || []).filter((b) => matchesPeriod(b, periodType, selectedYear, selectedMonth, selectedQuarter)),
-    [revData.pendingBookings, periodType, selectedYear, selectedMonth, selectedQuarter],
-  );
+  const maxSelectableMonth = selectedYear === currentYear ? currentMonth : 12;
+  const maxSelectableQuarter = selectedYear === currentYear ? currentQuarter : 4;
+  const effectiveMonth = Math.min(selectedMonth, maxSelectableMonth);
+  const effectiveQuarter = Math.min(selectedQuarter, maxSelectableQuarter);
+
+  const isFuturePeriod =
+    periodType !== 'ALL' &&
+    (selectedYear > currentYear ||
+      (selectedYear === currentYear &&
+        ((periodType === 'MONTH' && effectiveMonth > currentMonth) ||
+          (periodType === 'QUARTER' && effectiveQuarter > currentQuarter))));
+
+  const completedBookings = useMemo(() => {
+    if (isFuturePeriod) return [];
+    return (revData.completedBookings || []).filter((b) =>
+      matchesPeriod(b, periodType, selectedYear, effectiveMonth, effectiveQuarter),
+    );
+  }, [revData.completedBookings, isFuturePeriod, periodType, selectedYear, effectiveMonth, effectiveQuarter]);
+
+  const cancelledBookings = useMemo(() => {
+    if (isFuturePeriod) return [];
+    return (revData.cancelledBookings || []).filter((b) =>
+      matchesPeriod(b, periodType, selectedYear, effectiveMonth, effectiveQuarter),
+    );
+  }, [revData.cancelledBookings, isFuturePeriod, periodType, selectedYear, effectiveMonth, effectiveQuarter]);
+
+  const pendingBookings = useMemo(() => {
+    if (isFuturePeriod) return [];
+    return (revData.pendingBookings || []).filter((b) =>
+      matchesPeriod(b, periodType, selectedYear, effectiveMonth, effectiveQuarter),
+    );
+  }, [revData.pendingBookings, isFuturePeriod, periodType, selectedYear, effectiveMonth, effectiveQuarter]);
 
   const totalRevenue =
     periodType === 'ALL'
@@ -135,18 +159,23 @@ export default function HostRevenuePage() {
   const netRevenue = periodType === 'ALL' ? revData.netRevenue : totalRevenue - platformFee;
 
   const monthlyChartData = useMemo(() => {
-    const months = Array.from({ length: 12 }, (_, idx) => ({
-      month: idx + 1,
-      label: `T${idx + 1}`,
-      gross: 0,
-      net: 0,
-      orders: 0,
-    }));
+    const months = Array.from({ length: 12 }, (_, idx) => {
+      const monthNum = idx + 1;
+      const isFutureMonth = selectedYear > currentYear || (selectedYear === currentYear && monthNum > currentMonth);
+      return {
+        month: monthNum,
+        label: `T${monthNum}`,
+        gross: 0,
+        net: 0,
+        orders: 0,
+        isFutureMonth,
+      };
+    });
     (revData.completedBookings || []).forEach((b) => {
       const ym = parseBookingYearMonth(b);
       if (!ym || ym.year !== selectedYear) return;
       const bucket = months[ym.month - 1];
-      if (!bucket) return;
+      if (!bucket || bucket.isFutureMonth) return;
       bucket.gross += b.total || 0;
       bucket.orders += 1;
     });
@@ -155,15 +184,15 @@ export default function HostRevenuePage() {
       m.net = m.gross - fee;
     });
     return months;
-  }, [revData.completedBookings, selectedYear, feeRate]);
+  }, [revData.completedBookings, selectedYear, currentYear, currentMonth, feeRate]);
 
   const maxMonthlyGross = Math.max(...monthlyChartData.map((m) => m.gross), 1);
   const periodLabel =
     periodType === 'ALL'
       ? 'Toàn thời gian'
       : periodType === 'MONTH'
-        ? `Tháng ${selectedMonth}/${selectedYear}`
-        : `Quý ${selectedQuarter}/${selectedYear}`;
+        ? `Tháng ${effectiveMonth}/${selectedYear}`
+        : `Quý ${effectiveQuarter}/${selectedYear}`;
 
   return (
     <div style={{ maxWidth: 1240, margin: '2rem auto', padding: '0 1.5rem' }}>
@@ -202,7 +231,14 @@ export default function HostRevenuePage() {
             <SelectField
               label="Năm"
               value={String(selectedYear)}
-              onChange={(e) => setSelectedYear(Number(e.target.value))}
+              onChange={(e) => {
+                const nextYear = Number(e.target.value);
+                setSelectedYear(nextYear);
+                if (nextYear === currentYear) {
+                  setSelectedMonth((prev) => Math.min(prev, currentMonth));
+                  setSelectedQuarter((prev) => Math.min(prev, currentQuarter));
+                }
+              }}
               options={availableYears.map((y) => ({ value: String(y), label: String(y) }))}
             />
           </div>
@@ -210,9 +246,9 @@ export default function HostRevenuePage() {
             <div style={{ minWidth: 120 }}>
               <SelectField
                 label="Tháng"
-                value={String(selectedMonth)}
+                value={String(effectiveMonth)}
                 onChange={(e) => setSelectedMonth(Number(e.target.value))}
-                options={Array.from({ length: 12 }, (_, idx) => idx + 1).map((m) => ({
+                options={Array.from({ length: maxSelectableMonth }, (_, idx) => idx + 1).map((m) => ({
                   value: String(m),
                   label: `Tháng ${m}`,
                 }))}
@@ -223,9 +259,12 @@ export default function HostRevenuePage() {
             <div style={{ minWidth: 120 }}>
               <SelectField
                 label="Quý"
-                value={String(selectedQuarter)}
+                value={String(effectiveQuarter)}
                 onChange={(e) => setSelectedQuarter(Number(e.target.value))}
-                options={[1, 2, 3, 4].map((q) => ({ value: String(q), label: `Quý ${q}` }))}
+                options={Array.from({ length: maxSelectableQuarter }, (_, idx) => idx + 1).map((q) => ({
+                  value: String(q),
+                  label: `Quý ${q}`,
+                }))}
               />
             </div>
           )}
@@ -295,12 +334,17 @@ export default function HostRevenuePage() {
               const grossHeight = m.gross > 0 ? Math.max(8, Math.round((m.gross / maxMonthlyGross) * 145)) : 3;
               const netHeight = m.net > 0 ? Math.max(6, Math.round((m.net / maxMonthlyGross) * 145)) : 3;
               const isHighlighted =
-                (periodType === 'MONTH' && m.month === selectedMonth) ||
-                (periodType === 'QUARTER' && Math.ceil(m.month / 3) === selectedQuarter);
+                !m.isFutureMonth &&
+                ((periodType === 'MONTH' && m.month === effectiveMonth) ||
+                  (periodType === 'QUARTER' && Math.ceil(m.month / 3) === effectiveQuarter));
               return (
                 <div
                   key={m.month}
-                  title={`${m.label}/${selectedYear}: Gộp ${formatVND(m.gross)} | Thực nhận ${formatVND(m.net)} (${m.orders} đơn)`}
+                  title={
+                    m.isFutureMonth
+                      ? `${m.label}/${selectedYear}: Chưa đến thời gian thống kê`
+                      : `${m.label}/${selectedYear}: Gộp ${formatVND(m.gross)} | Thực nhận ${formatVND(m.net)} (${m.orders} đơn)`
+                  }
                   style={{
                     display: 'flex',
                     flexDirection: 'column',
@@ -308,6 +352,7 @@ export default function HostRevenuePage() {
                     gap: '0.45rem',
                     padding: '0.25rem 0.15rem',
                     borderRadius: 8,
+                    opacity: m.isFutureMonth ? 0.45 : 1,
                     background: isHighlighted ? 'rgba(255, 56, 92, 0.08)' : 'transparent',
                   }}
                 >
